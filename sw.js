@@ -3,7 +3,7 @@
 // after the first visit. Our own files load network-first, so pushing a new
 // version still reaches players straight away. Bump CACHE when the list of
 // files below changes.
-const CACHE = "python-kitchen-v3";
+const CACHE = "python-kitchen-v4";
 const PYODIDE_CACHE = "pyodide-0.26.4";
 const PYODIDE_BASE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
 const CORE = [

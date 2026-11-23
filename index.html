@@ -678,7 +678,7 @@ except ValueError:
   </div>
 </main>
 
-<div class="inner gutter-x"><footer>Real Python 3 (CPython via Pyodide), running in your browser. Progress and practice code save on this device only. A <a href="https://kralnugames.com" style="color:inherit">Kralnu Games</a> project.</footer></div>
+<div class="inner gutter-x"><footer>Real Python 3 (CPython via Pyodide), running in your browser. Progress and practice code save on this device only. A <a href="https://kralnugames.com" target="_blank" rel="noopener" style="color:inherit">Kralnu Games</a> project.</footer></div>
 
 <script src="tickets.js"></script>
 <script>
@@ -1499,8 +1499,9 @@ html:not(.kg-can-install) [data-install]{display:none!important}
   var NAME='Python Kitchen',KEY='pk-install-snooze',AUTO=40000;
   var evt=null,sheet=null,root=document.documentElement;
   var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var framed=(function(){try{return window.self!==window.top}catch(e){return true}})(); // embedded on another site: the iPhone tip would install their page, not ours
   function standalone(){return matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true}
-  function can(){return !standalone()&&(!!evt||ios)}
+  function can(){return !standalone()&&(!!evt||(ios&&!framed))}
   function sync(){root.classList.toggle('kg-can-install',can())}
   function snoozed(){try{return Date.now()<(+localStorage.getItem(KEY)||0)}catch(e){return false}}
   function snooze(days){try{localStorage.setItem(KEY,String(Date.now()+days*864e5))}catch(e){}}
@@ -1513,7 +1514,7 @@ html:not(.kg-can-install) [data-install]{display:none!important}
   function install(){close();var e=evt;evt=null;if(!e){sync();return}e.prompt();Promise.resolve(e.userChoice).then(sync,sync)}
   addEventListener('beforeinstallprompt',function(e){e.preventDefault();evt=e;sync();if(AUTO&&!snoozed())setTimeout(function(){if(evt&&!sheet&&!standalone())show(true)},AUTO)});
   addEventListener('appinstalled',function(){evt=null;sync();close()});
-  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-install]');if(!b)return;e.preventDefault();e.stopPropagation();if(evt)install();else if(ios)show(false)},true);
+  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-install]');if(!b)return;e.preventDefault();e.stopPropagation();if(evt)install();else if(ios&&!framed)show(false)},true);
   sync();
   window.KralnuInstall={can:can,open:function(){show(false)}};
   
@@ -1533,7 +1534,7 @@ html:not(.kg-can-install) [data-install]{display:none!important}
 // Kralnu Games update check. When you push an update, change the game's version
 // AND version.json to the same new value; players then get a "new version" notice.
 (function(){
-  var NAME="Python Kitchen",BUILD="2026.11.09",CACHES=["python-kitchen"],CHECK=true;
+  var NAME="Python Kitchen",BUILD="2026.11.23",CACHES=["python-kitchen"],CHECK=true;
   var path=location.pathname,dir=path.replace(/[^/]*$/,''),last=0,bar=null,busy=false;
   if(/^\?v=\d+$/.test(location.search)){try{history.replaceState(history.state,'',path+location.hash)}catch(e){}}
   function build(){return String(window.kgBuild!=null?window.kgBuild:BUILD)}

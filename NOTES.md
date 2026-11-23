@@ -17,6 +17,11 @@ Upload this file at the start of a new session so Claude can pick up where we le
 - Next ideas: more tickets (list comprehensions, classes, files), a daily ticket, clean-ticket scores.
 - Feedback currently goes to hello@kralnugames.com by email. Swap in a Google Form link in the Office if preferred.
 
+## Embed fixes (23 Nov 2026, build 2026.11.23)
+
+- Checked for embedding on other sites (I Love Web Games invited the trilogy). No frame-busting; Pyodide worker, saves, clipboard and service worker all degrade safely in an iframe. Saves in an embed are kept apart from kralnugames.com (browser partitioning).
+- Footer Kralnu Games link now opens in a new tab. The iPhone "Add to Home Screen" tip is hidden when the game is framed (`framed` in the kg-install script).
+
 ## Known issues
 
 - Chef's voice didn't play when tested inside the Claude artifact viewer. It may work on GitHub Pages, since the page isn't sandboxed there. If it still doesn't, check whether the device has a text-to-speech voice installed, and look at how `say()` picks a voice.
