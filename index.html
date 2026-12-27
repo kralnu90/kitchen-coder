@@ -163,7 +163,7 @@ a.btn { display: inline-block; text-decoration: none; }
 .running .btn, .kept .btn { flex: none; }
 .console { background: var(--code-bg); color: var(--code-fg); border-radius: 6px; padding: 12px 14px; font-family: var(--mono); font-size: .86rem; min-height: 90px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .console .dim { color: var(--code-dim); } .console .in { color: #f3b766; } .console .er { color: #ff8a80; }
-.verdict { border-radius: 6px; padding: 12px 14px; display: grid; gap: 6px; }
+.verdict { scroll-margin: 72px 0 14px; border-radius: 6px; padding: 12px 14px; display: grid; gap: 6px; }
 .verdict.ok { background: var(--ok-soft); border: 1px solid var(--ok); }
 .verdict.bad { background: var(--bad-soft); border: 1px solid var(--bad); }
 .verdict strong { font-family: var(--display); font-size: 1.3rem; text-transform: uppercase; }
@@ -883,7 +883,7 @@ function cooking(strip, con) {
   strip.querySelector("button").addEventListener("click", () => ENGINE.stop());
   const tick = setInterval(() => {
     const ms = performance.now() - t0;
-    if (ms > 400) { strip.hidden = false; strip.querySelector("i").textContent = `${Math.floor(ms / 1000)}s`; }
+    if (ms > 400) { if (strip.hidden) { strip.hidden = false; strip.scrollIntoView({ block: "nearest" }); } strip.querySelector("i").textContent = `${Math.floor(ms / 1000)}s`; }
     if (fresh) { fresh = false; con.innerHTML = liveLog(log); }
   }, 100);
   return { part: l => { log = l; fresh = true; }, done: () => { clearInterval(tick); strip.hidden = true; strip.innerHTML = ""; } };
@@ -946,7 +946,9 @@ function renderRail() {
   $("rankBar").style.width = (n / LEVELS.length * 100) + "%";
   $("rankCount").textContent = `${n} of ${LEVELS.length} tickets cleared`;
   if (typeof renderPass === "function") renderPass();
-  const act = $("rail").querySelector(".active"); if (act) act.scrollIntoView({ block: "nearest", inline: "center" });
+  // slide the rail sideways only: scrollIntoView would drag the whole page up to it
+  const act = $("rail").querySelector(".active"), row = act && act.closest(".rail");
+  if (act) { const a = act.getBoundingClientRect(), b = row.getBoundingClientRect(); row.scrollLeft += a.left - b.left - (b.width - a.width) / 2; }
 }
 function addTryButtons(root) {
   root.querySelectorAll("pre.ex").forEach(pre => {
@@ -985,6 +987,8 @@ function loadLevel(i, speak = true) {
   if (speak) { say(LEVELS[i].bark); if (typeof maybePage === "function") maybePage(); }
 }
 
+// Bring chef's verdict (and the Next ticket button) into view
+function showVerdict() { const v = $("verdict").firstElementChild; if (v && !$("view-tickets").hidden) v.scrollIntoView({ behavior: smooth(), block: "nearest" }); }
 async function runTicket() {
   if (ENGINE.status !== "ready") return;
   const i = state.current, l = LEVELS[i], code = editors.T.ta.value;
@@ -1045,6 +1049,7 @@ async function runTicket() {
       <div class="status">Spot the difference. Spelling, capitals, spaces and punctuation all count.</div></div>`;
     say(t.hidden ? "Ha! Worked for my example, didn't it? Make it work for any order." : pick(FAIL));
   }
+  if (!v.ok) showVerdict();
   btn.dataset.busy = ""; btn.disabled = ENGINE.status !== "ready"; btn.textContent = "Send to the pass";
 }
 
@@ -1205,7 +1210,7 @@ function syncBack() {
     if (backBusy) return;
     const open = !$("mmenu").hidden;
     try {
-      if (open && !backStep && interacted) { history.pushState({ pkMenu: 1 }, ""); backStep = true; }
+      if (open && !backStep && interacted) { history.scrollRestoration = "manual"; history.pushState({ pkMenu: 1 }, ""); backStep = true; }
       else if (!open && backStep) { backBusy = true; history.back(); setTimeout(() => { if (backBusy) { backBusy = backStep = false; syncHash(); } }, 1000); }
     } catch (e) { backBusy = false; }
   }, 0);
@@ -1213,6 +1218,7 @@ function syncBack() {
 window.addEventListener("popstate", e => {
   const ours = backBusy, open = !$("mmenu").hidden;
   backBusy = false; backStep = !!(e.state && e.state.pkMenu);
+  if (!backStep) try { history.scrollRestoration = "auto"; } catch (err) {} // only manual while the menu is open, so closing it never moves the page
   if (!ours && open && !backStep) closeMenu();
   else if (!ours && !open && backStep) openMenu("home"); // the Forward button
   if (location.hash.slice(1) === viewNow || !location.hash || ours) syncHash();
@@ -1557,7 +1563,7 @@ function coachGo(n) {
   if (n === 0) { spot($("ticket").querySelector(".expect")); coachShow("This is the order. Chef wants exactly this printed out.", [["Skip the tour", endCoach], ["Next", () => coachGo(1), true]]); }
   else if (n === 1) { spot(document.querySelector("#stoveT .editor-wrap")); coachShow("This is your stove. Your code goes in here. Want me to type the first one?", [["I'll type it", () => coachGo(2)], ["Type it for me", () => { typeFirst(); }, true]]); }
   else if (n === 2) { spot($("runT")); coachShow("Now send it to the pass, and chef checks it.", [["Skip the tour", endCoach]]); }
-  else if (n === 3) { spot($("rail")); coachShow("Service! Every ticket works like that: read the order, write the code, send it. Stuck? Ask chef for a hint.", [["Let's cook", endCoach, true]]); }
+  else if (n === 3) { spot($("rail")); coachShow("Service! Every ticket works like that: read the order, write the code, send it. Stuck? Ask chef for a hint.", [["Let's cook", () => { endCoach(); showVerdict(); }, true]]); }
 }
 function typeFirst() {
   const ta = editors.T.ta, text = 'print("Yes, Chef!")', base = ta.value.replace(/\s*$/, "\n");
@@ -1567,7 +1573,7 @@ function typeFirst() {
 }
 function startCoach(force) { if (!force && (state.guided || state.done.length || state.current !== 0)) return; if (!$("mmenu").hidden) return; coachGo(0); }
 function maybeCoach() { if (maybePage()) return; if (coachStep >= 0) { coachGo(coachStep); return; } if (!state.guided && !state.done.length && state.current === 0 && !$("view-tickets").hidden) startCoach(); }
-function coachAfterWin() { if (coachStep >= 0 && coachStep < 3 && state.current === 0) coachGo(3); }
+function coachAfterWin() { showVerdict(); if (coachStep >= 0 && coachStep < 3 && state.current === 0) coachGo(3); }
 
 /* =================== BOOT =================== */
 editors.T = makeEditor($("codeT"), $("gutT"), v => { state.code[state.current] = v; save(); }, runTicket);
@@ -1652,7 +1658,7 @@ html:not(.kg-can-install) [data-install]{display:none!important}
 // Kralnu Games update check. When you push an update, change the game's version
 // AND version.json to the same new value; players then get a "new version" notice.
 (function(){
-  var NAME="Python Kitchen",BUILD="2026.12.27",CACHES=["python-kitchen"],CHECK=true;
+  var NAME="Python Kitchen",BUILD="2026.12.27.2",CACHES=["python-kitchen"],CHECK=true;
   var path=location.pathname,dir=path.replace(/[^/]*$/,''),last=0,bar=null,busy=false;
   if(/^\?v=\d+$/.test(location.search)){try{history.replaceState(history.state,'',path+location.hash)}catch(e){}}
   function build(){return String(window.kgBuild!=null?window.kgBuild:BUILD)}

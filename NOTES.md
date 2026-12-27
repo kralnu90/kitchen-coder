@@ -36,6 +36,11 @@ From a feedback email sent to hello@kralnugames.com. All five points were reprod
 - itch.io copy: zip `index.html`, `tickets.js`, `py-worker.js`, `harness.py`, `sw.js`, `version.json`, `manifest.webmanifest`, the icons and `LICENSE` with `index.html` at the top level, named `python-kitchen.zip`.
 - Tests: 121 checks. The page itself was tested by hand in a scripted browser at phone and desktop size (that script isn't in the repo).
 
+## Scrolling fixes (27 Dec 2026, build 2026.12.27.2)
+
+- `renderRail()` slides the rail sideways instead of using `scrollIntoView`, which dragged the whole page up after every cleared ticket. `showVerdict()` brings the verdict and Next ticket button into view.
+- The menu's history step now sets `history.scrollRestoration` to manual while it's open. Without that, the browser put the old scroll position back after the menu closed.
+
 ## Known issues
 
 - The main menu has 13 buttons. The Kralnu Standard wants 4 to 6, a More panel, What's New, a Credits screen and the version number on show. Next job.

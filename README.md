@@ -31,6 +31,10 @@ A [Kralnu Games](https://kralnugames.com) project.
 
 ## Changelog
 
+### 2.3.1 · 27 December 2026
+- **Next ticket is right there when you clear one.** On a phone, the page used to jump up to the rail and leave the button far below.
+- Carrying on to a new ticket from the menu starts at the top of it.
+
 ### 2.3 · 27 December 2026
 Fixes from player feedback:
 - **Carry on** now takes you to the first ticket you haven't cleared, not the one you just finished.
