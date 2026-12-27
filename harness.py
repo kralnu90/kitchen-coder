@@ -13,9 +13,10 @@ MAX_OUTPUT = 100_000
 
 
 class _Recorder:
-    def __init__(self):
+    def __init__(self, emit=None):
         self.log = []
         self.size = 0
+        self.emit = emit
 
     def write(self, s):
         s = str(s)
@@ -26,6 +27,8 @@ class _Recorder:
             self.log[-1][1] += s
         else:
             self.log.append(["out", s])
+        if self.emit and s:
+            self.emit("out", s)
         return len(s)
 
     def flush(self):
@@ -35,9 +38,11 @@ class _Recorder:
         return False
 
 
-def pk_run(code, inputs_json="[]"):
+def pk_run(code, inputs_json="[]", emit=None):
+    # emit, if given, is called with each bit of output as it happens, so the
+    # page can show it live (and still has it if the code never finishes).
     inputs = [str(x) for x in json.loads(inputs_json)]
-    rec = _Recorder()
+    rec = _Recorder(emit)
 
     def fake_input(prompt=""):
         prompt = "" if prompt is None else str(prompt)
@@ -45,6 +50,8 @@ def pk_run(code, inputs_json="[]"):
             raise EOFError("ran out of inputs")
         value = inputs.pop(0)
         rec.log.append(["in", prompt, value])
+        if emit:
+            emit("in", prompt, value)
         return value
 
     saved = (sys.stdout, sys.stderr, builtins.input)

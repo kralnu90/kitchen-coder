@@ -131,8 +131,10 @@ details[open] summary { margin-bottom: 8px; }
 pre.ex { font-family: var(--mono); font-size: .84rem; background: var(--code-bg); color: var(--code-fg); padding: 12px 14px; border-radius: 4px; overflow-x: auto; margin: 0; line-height: 1.55; }
 pre.ex .cm { color: var(--code-dim); }
 .try { position: absolute; top: 6px; right: 6px; font-size: .72rem; font-family: var(--mono); background: var(--lamp-btn); color: var(--on-lamp); border: 0; border-radius: 3px; padding: 3px 8px; cursor: pointer; }
-.hints { display: grid; gap: 8px; margin-top: 12px; }
+.hints { display: grid; gap: 8px; }
+.hints:empty { display: none; }
 .hint { background: var(--lamp-soft); border-radius: 4px; padding: 8px 12px; font-size: .93rem; }
+.hint { scroll-margin-block: 72px 16px; }
 .hint b { font-family: var(--mono); font-size: .74rem; color: var(--lamp-ink); margin-right: 6px; }
 table.ops { border-collapse: collapse; width: 100%; font-size: .9rem; margin-bottom: 10px; }
 table.ops td, table.ops th { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
@@ -154,6 +156,11 @@ textarea.code:focus { outline: none; }
 .btn.danger { border-color: var(--bad); color: var(--bad); }
 a.btn { display: inline-block; text-decoration: none; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+.stove { scroll-margin-top: 64px; }
+.running, .kept { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 8px 8px 14px; border-radius: 6px; background: var(--lamp-soft); border-left: 4px solid var(--lamp); }
+.running[hidden], .kept[hidden] { display: none; }
+.running span, .kept span { font-weight: 700; flex: 1; }
+.running .btn, .kept .btn { flex: none; }
 .console { background: var(--code-bg); color: var(--code-fg); border-radius: 6px; padding: 12px 14px; font-family: var(--mono); font-size: .86rem; min-height: 90px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .console .dim { color: var(--code-dim); } .console .in { color: #f3b766; } .console .er { color: #ff8a80; }
 .verdict { border-radius: 6px; padding: 12px 14px; display: grid; gap: 6px; }
@@ -225,6 +232,8 @@ footer { font-size: .82rem; color: var(--muted); padding-block: 0 30px; }
 .mm-title { font-family: var(--display); font-weight: 900; font-size: clamp(2.6rem, 11vw, 4rem); line-height: .88; text-transform: uppercase; background: var(--paper); color: var(--paper-ink); padding: 10px 14px 12px; justify-self: start; box-shadow: 0 3px 0 var(--line); margin: 0; }
 .mm-title span { color: var(--lamp); }
 .mm-sub { margin: 0; background: var(--paper); color: var(--paper-ink); padding: 8px 12px; border-left: 4px solid var(--lamp); justify-self: start; }
+.mm-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.mm-top .btn { flex: none; }
 .mm-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .mm-head h2 { font-family: var(--display); font-weight: 900; font-size: 2rem; text-transform: uppercase; margin: 0; background: var(--paper); color: var(--paper-ink); padding: 4px 10px; }
 .mm-big { display: grid; gap: 2px; text-align: left; width: 100%; padding: 14px 16px; border-radius: 6px; border: 0; background: var(--lamp-btn); color: var(--on-lamp); cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
@@ -396,6 +405,8 @@ footer { font-size: .82rem; color: var(--muted); padding-block: 0 30px; }
         <button class="btn" id="hintBtn">Ask chef for a hint</button>
         <button class="btn" id="resetT">Reset code</button>
       </div>
+      <div class="hints" id="hintsT"></div>
+      <div class="running" id="runningT" hidden></div>
       <div id="verdict"></div>
       <div class="console" id="consoleT"><span class="dim">Output from print() shows up here.</span></div>
     </section>
@@ -414,7 +425,8 @@ footer { font-size: .82rem; color: var(--muted); padding-block: 0 30px; }
       <div class="label">Recipe cards to load and play with</div>
       <div class="cards" id="cards"></div>
     </aside>
-    <section class="stove">
+    <section class="stove" id="stoveP">
+      <div class="kept" id="keptP" role="status" hidden><span id="keptText"></span><button class="btn" type="button" id="keptBtn">Put it back</button></div>
       <div class="editor-wrap">
         <div class="editor-bar"><span>practice.py</span><span class="engine">Lighting the stove…</span></div>
         <div class="editor"><div class="gut" id="gutP">1</div><textarea class="code" id="codeP" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Practice code editor"></textarea></div>
@@ -424,6 +436,7 @@ footer { font-size: .82rem; color: var(--muted); padding-block: 0 30px; }
         <button class="btn primary run-btn" id="runP" disabled>Run it</button>
         <button class="btn" id="clearP">Clear editor</button>
       </div>
+      <div class="running" id="runningP" hidden></div>
       <div class="console" id="consoleP"><span class="dim">Run your code and the output lands here.</span></div>
     </section>
   </div>
@@ -823,26 +836,38 @@ const ENGINE = (() => {
         const m = e.data || {};
         if (m.type === "ready") { version = m.version || "3"; setStatus("ready"); resolve(); }
         else if (m.type === "fail") { setStatus("failed", m.msg); reject(new Error(m.msg)); }
+        else if (m.type === "part") { const p = pending.get(m.id); if (p) { for (const x of m.parts) addPart(p.log, x); if (p.onPart) p.onPart(p.log); } }
         else if (m.type === "result") { const p = pending.get(m.id); if (p) { pending.delete(m.id); clearTimeout(p.t); let r; try { r = JSON.parse(m.res); } catch (err) { r = { out: "", log: [], error: { type: "EngineError", msg: String(err), line: null } }; } p.res(r); } }
       };
       worker.onerror = e => { e.preventDefault && e.preventDefault(); setStatus("failed", (e && e.message) || ""); reject(new Error((e && e.message) || "worker error")); };
     });
     ready.catch(() => {});
   }
-  async function run(code, inputs, limitMs = 5000) {
+  function addPart(log, x) { const end = log[log.length - 1]; if (x[0] === "out" && end && end[0] === "out") end[1] += x[1]; else log.push(x.slice()); }
+  // Cut short (time limit or the Stop button): keep whatever was printed before that.
+  function cutShort(id, error) {
+    const p = pending.get(id); if (!p) return;
+    pending.delete(id); clearTimeout(p.t);
+    p.res({ out: p.log.filter(x => x[0] === "out").map(x => x[1]).join(""), log: p.log, error });
+  }
+  function stop() {
+    if (!pending.size) return;
+    for (const id of [...pending.keys()]) cutShort(id, { type: "Stopped", msg: "", line: null });
+    boot(true);
+  }
+  async function run(code, inputs, limitMs = 5000, onPart = null) {
     if (status !== "ready") { try { await ready; } catch (e) { return { out: "", log: [], error: { type: "EngineError", msg: "Python isn't loaded yet.", line: null } }; } }
     const id = ++seq;
     return new Promise(res => {
       const t = setTimeout(() => {
-        pending.delete(id);
-        res({ out: "", log: [], error: { type: "TimeLimit", msg: "took too long", line: null } });
+        cutShort(id, { type: "TimeLimit", msg: "took too long", line: null });
         boot(true);
       }, limitMs);
-      pending.set(id, { res, t });
+      pending.set(id, { res, t, log: [], onPart });
       worker.postMessage({ id, code, inputs: inputs || [] });
     });
   }
-  return { boot, run, get status() { return status; } };
+  return { boot, run, stop, get status() { return status; } };
 })();
 
 function showLog(r) {
@@ -850,10 +875,30 @@ function showLog(r) {
     ? `<span class="in">${esc(part[1])}${esc(part[2])}</span>\n`
     : esc(part[1])).join("");
 }
-function rawError(err) { return err ? `${err.line ? `Line ${err.line}: ` : ""}${err.type}${err.msg ? ": " + err.msg : ""}` : ""; }
+/* While code runs: a "Still cooking" strip with a Stop button, and the output live in the console. */
+function cooking(strip, con) {
+  const t0 = performance.now(); let log = null, fresh = false;
+  con.innerHTML = `<span class="dim">Cooking…</span>`;
+  strip.innerHTML = `<span role="status">Still cooking… <i aria-hidden="true"></i></span><button class="btn danger" type="button">Stop</button>`;
+  strip.querySelector("button").addEventListener("click", () => ENGINE.stop());
+  const tick = setInterval(() => {
+    const ms = performance.now() - t0;
+    if (ms > 400) { strip.hidden = false; strip.querySelector("i").textContent = `${Math.floor(ms / 1000)}s`; }
+    if (fresh) { fresh = false; con.innerHTML = liveLog(log); }
+  }, 100);
+  return { part: l => { log = l; fresh = true; }, done: () => { clearInterval(tick); strip.hidden = true; strip.innerHTML = ""; } };
+}
+// Only the newest output while it's running; the whole lot shows when it stops.
+function liveLog(log) {
+  const end = log[log.length - 1];
+  if (end && end[0] === "out" && end[1].length > 4000) return `<span class="dim">…</span>\n${esc(end[1].slice(-4000).replace(/^.*\n/, ""))}`;
+  return showLog({ log: log.slice(-200) });
+}
+function rawError(err) { return err && err.type === "Stopped" ? "Stopped." : err ? `${err.line ? `Line ${err.line}: ` : ""}${err.type}${err.msg ? ": " + err.msg : ""}` : ""; }
 function friendly(err) {
   const at = err.line ? ` (line ${err.line})` : "", t = err.type, m = err.msg || "";
   if (t === "TimeLimit") return "Your code kept running and never finished, so chef switched the stove off. A loop probably never ends. Check that something inside it changes.";
+  if (t === "Stopped") return "You switched the stove off. If it was never going to finish, look for a loop where nothing inside it changes.";
   if (t === "EngineError") return `The Python engine had a problem: ${m}`;
   if (t === "EOFError") return "Your code asked for more input() answers than it was given. Check how many times input() runs.";
   if (t === "RuntimeError" && /too much printing/.test(m)) return "Your code printed far too much. A loop is probably printing forever.";
@@ -880,6 +925,12 @@ function friendly(err) {
 
 /* =================== TICKETS VIEW =================== */
 function unlocked(i) { return i === 0 || state.done.includes(i - 1) || state.done.includes(i); }
+// Where to carry on from: the ticket you're on, unless it's already cleared, then the first one that isn't.
+function nextUp() {
+  if (!state.done.includes(state.current) && unlocked(state.current)) return state.current;
+  const n = LEVELS.findIndex((_, i) => !state.done.includes(i) && unlocked(i));
+  return n < 0 ? state.current : n;
+}
 function renderRail() {
   let html = "", lastSvc = -1;
   LEVELS.forEach((l, i) => {
@@ -917,10 +968,10 @@ function renderTicket() {
     <details class="sec"><summary>Chef's notes: go deeper</summary>${l.notes}</details>
     <details class="sec"><summary>Common mistakes</summary><ul class="mistakes">${l.mistakes.map(m => `<li>${m}</li>`).join("")}</ul></details>
     <div class="sec"><h3>The order</h3>${l.task}<div class="expect">${esc(l.expect)}</div></div>
-    <div class="hints">${l.hints.slice(0, shown).map((h, k) => `<div class="hint"><b>HINT ${k + 1}</b>${esc(h)}</div>`).join("")}</div>
     <button class="btn to-stove" type="button" id="toStove">To the stove ↓</button>`;
   $("toStove").addEventListener("click", () => { $("codeT").focus({ preventScroll: true }); $("stoveT").scrollIntoView({ behavior: smooth(), block: "start" }); });
   $("peekText").textContent = l.expect;
+  $("hintsT").innerHTML = l.hints.slice(0, shown).map((h, k) => `<div class="hint"><b>HINT ${k + 1}</b>${esc(h)}</div>`).join("");
   addTryButtons($("ticket"));
   $("hintBtn").disabled = shown >= l.hints.length;
   $("hintBtn").textContent = shown >= l.hints.length ? "No more hints" : `Ask chef for a hint (${l.hints.length - shown} left)`;
@@ -939,13 +990,15 @@ async function runTicket() {
   const i = state.current, l = LEVELS[i], code = editors.T.ta.value;
   const btn = $("runT"); btn.dataset.busy = "1"; btn.disabled = true; btn.textContent = "Cooking…";
   $("verdict").innerHTML = ""; passReact("cooking");
-  let v;
-  try { v = await PK.judge(l, code, (c, inputs) => ENGINE.run(c, inputs)); }
+  const cook = cooking($("runningT"), $("consoleT"));
+  let v, live = cook.part; // only the first run shows live; chef's taste tests stay quiet
+  try { v = await PK.judge(l, code, (c, inputs) => { const on = live; live = null; return ENGINE.run(c, inputs, 5000, on); }); }
   catch (e) { v = { ok: false, type: "error", r: { out: "", log: [], error: { type: "EngineError", msg: String(e), line: null } } }; }
-  const shownRun = (v.r || v.first);
+  cook.done();
+  const shownRun = (v.r || v.first), stopped = v.type === "error" && v.r.error.type === "Stopped";
   $("consoleT").innerHTML = (shownRun && showLog(shownRun)) || `<span class="dim">(nothing was printed)</span>`;
   const box = $("verdict");
-  passReact(v.ok ? "ding" : "clatter");
+  passReact(v.ok ? "ding" : stopped ? "" : "clatter");
   if (v.ok) {
     if (!state.done.includes(i)) state.done.push(i);
     save(); renderRail(); renderTicket();
@@ -969,6 +1022,9 @@ async function runTicket() {
     const nb = $("next"); if (nb) nb.addEventListener("click", () => { loadLevel(i + 1); window.scrollTo({ top: 0, behavior: smooth() }); });
     say(LEVELS[i + 1] && LEVELS[i + 1].svc === 4 ? "That's the end of service. Head Chef! One last thing: graduation. Build me a till." : pick(WIN), "happy");
     coachAfterWin();
+  } else if (stopped) {
+    box.innerHTML = `<div class="verdict bad" role="alert"><strong>Stove off</strong><div>${esc(friendly(v.r.error))}</div></div>`;
+    say("Good call, stove's off. Now find that loop.", "happy");
   } else if (v.type === "error") {
     $("consoleT").innerHTML += `${$("consoleT").textContent ? "\n" : ""}<span class="er">${esc(rawError(v.r.error))}</span>`;
     const hid = v.t && v.t.hidden ? `<div class="status">${esc(v.t.note || "That happened during one of chef's own taste tests.")}</div>` : "";
@@ -993,43 +1049,65 @@ async function runTicket() {
 }
 
 /* =================== PRACTICE VIEW =================== */
+/* Loading a recipe or example never loses your own code: it's set aside first, and "Put it back" swaps it
+   back in. Untouched recipes and examples aren't worth keeping, so browsing cards doesn't pile up. */
+state.kept = Array.isArray(state.kept) ? state.kept : [];
+function ownPractice() { const c = editors.P.ta.value; return c.trim() && c !== state.loaded && !RECIPES.some(r => r.code === c) ? { c, i: $("inputsP").value } : null; }
+function keepPractice() { const own = ownPractice(); if (own) state.kept = [own, ...state.kept.filter(k => k.c !== own.c)].slice(0, 10); }
+function renderKept() {
+  const n = state.kept.length; $("keptP").hidden = !n;
+  $("keptText").textContent = n > 1 ? `Your last ${n} bits of code are saved.` : n ? "Your own code is saved." : "";
+}
+$("keptBtn").addEventListener("click", () => {
+  const own = ownPractice(), k = state.kept.shift(); if (!k) return;
+  if (own && own.c !== k.c) state.kept.push(own);
+  editors.P.set(k.c); state.practice = k.c; state.loaded = null;
+  $("inputsP").value = k.i; state.practiceInputs = k.i; save(); renderKept();
+  $("consoleP").innerHTML = `<span class="dim">Your code is back. Press Run it.</span>`;
+  say("There you go. Your code, just how you left it.", "happy");
+});
 function loadIntoPractice(code, inputs, line) {
-  editors.P.set(code); state.practice = code;
-  $("inputsP").value = inputs; state.practiceInputs = inputs; save();
+  keepPractice();
+  editors.P.set(code); state.practice = code; state.loaded = code;
+  $("inputsP").value = inputs; state.practiceInputs = inputs; save(); renderKept();
   show("practice");
   if (line) say(line, "happy");
   $("consoleP").innerHTML = `<span class="dim">Loaded. Press Run it.</span>`;
+  $("stoveP").scrollIntoView({ behavior: smooth(), block: "start" }); // last, because Chef's bubble above can change height
 }
 $("cards").innerHTML = RECIPES.map((r, i) => `<button class="card" data-r="${i}"><b>${esc(r.name)}</b><span>${esc(r.desc)}</span></button>`).join("");
-$("cards").addEventListener("click", e => { const b = e.target.closest(".card"); if (!b) return; const r = RECIPES[+b.dataset.r]; loadIntoPractice(r.code, r.inputs, `${r.name}. Run it, then change it. Make it yours.`); window.scrollTo({ top: $("view-practice").offsetTop - 60, behavior: "smooth" }); });
+$("cards").addEventListener("click", e => { const b = e.target.closest(".card"); if (!b) return; const r = RECIPES[+b.dataset.r]; loadIntoPractice(r.code, r.inputs, `${r.name}. Run it, then change it. Make it yours.`); });
 $("inputsP").addEventListener("input", () => { state.practiceInputs = $("inputsP").value; save(); });
 async function runPractice() {
   if (ENGINE.status !== "ready") return;
   const btn = $("runP"); btn.dataset.busy = "1"; btn.disabled = true; btn.textContent = "Cooking…";
   const ins = $("inputsP").value.replace(/\r/g, "").split("\n");
   if (ins.length && ins[ins.length - 1] === "") ins.pop();
-  const r = await ENGINE.run(editors.P.ta.value, ins, 8000);
+  const cook = cooking($("runningP"), $("consoleP"));
+  const r = await ENGINE.run(editors.P.ta.value, ins, 8000, cook.part);
+  cook.done();
   let html = showLog(r) || (r.error ? "" : `<span class="dim">(ran fine, nothing was printed)</span>`);
   if (r.error) html += `${html ? "\n" : ""}<span class="er">${esc(rawError(r.error))}</span>\n<span class="dim">Chef says: ${esc(friendly(r.error))}</span>`;
   $("consoleP").innerHTML = html;
   btn.dataset.busy = ""; btn.disabled = ENGINE.status !== "ready"; btn.textContent = "Run it";
 }
-$("clearP").addEventListener("click", () => { editors.P.set(""); state.practice = ""; save(); editors.P.ta.focus(); });
+$("clearP").addEventListener("click", () => { keepPractice(); editors.P.set(""); state.practice = ""; state.loaded = null; save(); renderKept(); editors.P.ta.focus(); });
 
 /* =================== NAV =================== */
 const VIEWS = ["tickets", "practice", "cookbook", "office"];
 const VIEW_LINES = { practice: "Practice station's yours. Break things. Nobody's watching.", cookbook: "Every good chef has a book. Read it, then cook.", office: "My office. Keep your paperwork in order, chef." };
+let viewNow = "tickets";
 function show(name, speak) {
   if (!VIEWS.includes(name)) name = "tickets";
   VIEWS.forEach(v => { $("view-" + v).hidden = v !== name; });
   document.querySelectorAll(".navbtn[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === name ? "page" : "false"));
-  if (location.hash.slice(1) !== name) { try { history.replaceState(null, "", "#" + name); } catch (e) {} }
+  viewNow = name; syncHash();
   if (name === "office") renderOffice();
   if (name !== "tickets") hideCoach(); else if ($("mmenu").hidden) setTimeout(maybeCoach, 0);
   if (speak) say(name === "tickets" ? LEVELS[state.current].bark : VIEW_LINES[name], name === "tickets" ? "angry" : "happy");
 }
 document.querySelectorAll(".navbtn[data-view]").forEach(b => b.addEventListener("click", () => show(b.dataset.view, true)));
-window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+window.addEventListener("hashchange", () => { if (!/^#special=/.test(location.hash)) show(location.hash.slice(1)); }); // special links are opened further down
 $("rail").addEventListener("click", e => {
   const b = e.target.closest(".tab"); if (!b) return;
   const i = +b.dataset.i;
@@ -1039,6 +1117,7 @@ $("rail").addEventListener("click", e => {
 $("hintBtn").addEventListener("click", () => {
   const i = state.current, n = (state.hints[i] || 0) + 1;
   state.hints[i] = n; save(); renderTicket();
+  $("hintsT").lastElementChild.scrollIntoView({ behavior: smooth(), block: "nearest" });
   say(`${pick(HINT)} ${LEVELS[i].hints[n - 1]}`);
 });
 $("resetT").addEventListener("click", () => {
@@ -1091,7 +1170,7 @@ $("restoreBtn").addEventListener("click", () => {
   try { data = readBackup($("restoreIn").value); } catch (e) { officeMsg("restoreMsg", e.message, false); return; }
   if (restoreArmed !== $("restoreIn").value) { restoreArmed = $("restoreIn").value; officeMsg("restoreMsg", `This code has ${data.done.length} cleared ticket${data.done.length === 1 ? "" : "s"}. It will replace your progress on this device. Tap Restore again to confirm.`, false); return; }
   restoreArmed = null;
-  Object.assign(state, data); save();
+  keepPractice(); Object.assign(state, data); state.current = nextUp(); save(); renderKept();
   editors.P.set(state.practice ?? RECIPES[0].code); $("inputsP").value = state.practiceInputs || "";
   loadLevel(state.current, false); renderOffice();
   officeMsg("restoreMsg", "Restored. Welcome back to the line.", true); say("Back from holiday, are we? Right, back to work.", "happy");
@@ -1114,9 +1193,40 @@ const CREDIT = "Ideas, design and testing by Kris. Built with Claude, an AI by A
 let mmScreen = null;
 function rankNow() { let r = RANKS[0][1]; for (const [need, name] of RANKS) if (state.done.length >= need) r = name; return r; }
 function quizzesOpen() { return PK.QUIZZES.map((_, k) => LEVELS.every((l, i) => l.svc !== k || state.done.includes(i))); }
-function closeMenu(to) { $("mmenu").hidden = true; mmScreen = null; document.body.style.overflow = ""; if (to) show(to, true); maybeCoach(); }
+/* The phone's Back button closes the menu instead of leaving the game: opening the menu adds one step to
+   the browser's history, and closing it any other way takes that step off again. Browsers skip steps added
+   before the first tap, so the title screen at start-up doesn't get one (Back there leaves, as you'd expect). */
+let backStep = false, backBusy = false, backTimer;
+try { backStep = !!(history.state && history.state.pkMenu); } catch (e) {}
+function syncHash() { if (backStep || backBusy || location.hash.slice(1) === viewNow) return; try { history.replaceState(null, "", "#" + viewNow); } catch (e) {} }
+function syncBack() {
+  clearTimeout(backTimer);
+  backTimer = setTimeout(() => {
+    if (backBusy) return;
+    const open = !$("mmenu").hidden;
+    try {
+      if (open && !backStep && interacted) { history.pushState({ pkMenu: 1 }, ""); backStep = true; }
+      else if (!open && backStep) { backBusy = true; history.back(); setTimeout(() => { if (backBusy) { backBusy = backStep = false; syncHash(); } }, 1000); }
+    } catch (e) { backBusy = false; }
+  }, 0);
+}
+window.addEventListener("popstate", e => {
+  const ours = backBusy, open = !$("mmenu").hidden;
+  backBusy = false; backStep = !!(e.state && e.state.pkMenu);
+  if (!ours && open && !backStep) closeMenu();
+  else if (!ours && !open && backStep) openMenu("home"); // the Forward button
+  if (location.hash.slice(1) === viewNow || !location.hash || ours) syncHash();
+  syncBack();
+});
+// One step up: Escape, or a tap outside. These screens go somewhere other than the main menu.
+const MENU_UP = { home: null, page: null, quiz: null, spmake: "specials", spshare: "specials", spplay: "specials" };
+function menuUp() { const up = mmScreen in MENU_UP ? MENU_UP[mmScreen] : "home"; if (up) openMenu(up); else closeMenu(); }
+let downOutside = false;
+$("mmenu").addEventListener("pointerdown", e => { downOutside = e.target === $("mmenu") && e.clientX < $("mmenu").clientWidth; });
+$("mmenu").addEventListener("click", e => { if (downOutside && e.target === $("mmenu") && mmScreen !== "review" && mmScreen !== "quiz") menuUp(); });
+function closeMenu(to) { syncBack(); $("mmenu").hidden = true; mmScreen = null; document.body.style.overflow = ""; if (to) show(to, true); maybeCoach(); }
 function openMenu(screen, arg) {
-  mmScreen = screen; const m = $("mmenu"), b = $("mmBody"); m.hidden = false; document.body.style.overflow = "hidden"; m.scrollTop = 0; hideCoach();
+  syncBack(); mmScreen = screen; const m = $("mmenu"), b = $("mmBody"); m.hidden = false; document.body.style.overflow = "hidden"; m.scrollTop = 0; hideCoach();
   const head = t => `<div class="mm-head"><h2>${t}</h2><button class="btn" type="button" id="mmBack">Back</button></div>`;
   if (screen === "page") { const m = PK.MANUAL[arg];
     b.innerHTML = `<div class="mm-head"><h2>Recipe binder</h2></div>` + pageHTML(m, arg) + `<button class="mm-big" type="button" id="pgGo"><b>Got it</b><span>On to ticket ${m.at + 1}: ${esc(LEVELS[m.at].title)}</span></button>`;
@@ -1130,10 +1240,10 @@ function openMenu(screen, arg) {
   if (screen === "spshare") return spShareScreen(b, head, arg);
   if (screen === "spplay") return spPlayScreen(b, head, arg);
   if (screen === "home") {
-    const n = state.done.length, all = n >= LEVELS.length, cur = LEVELS[state.current], qOpen = quizzesOpen(), qDone = Object.keys(state.quiz).length;
-    b.innerHTML = `<h1 class="mm-title">Python <span>Kitchen</span></h1>
+    const n = state.done.length, all = n >= LEVELS.length, up = nextUp(), cur = LEVELS[up], qOpen = quizzesOpen(), qDone = Object.keys(state.quiz).length;
+    b.innerHTML = `<div class="mm-top"><h1 class="mm-title">Python <span>Kitchen</span></h1><button class="btn" type="button" id="mmBack">Close</button></div>
       <p class="mm-sub">Learn real Python, one ticket at a time. ${n ? `<b>${esc(rankNow())}</b> · ${n} of ${LEVELS.length} tickets cleared.` : "No experience needed."}</p>
-      <button class="mm-big" type="button" id="mmGo"><b>${all ? "Back to the pass" : n ? "Carry on" : "Start cooking"}</b><span>${all ? "Every ticket cleared. Replay any of them." : `Ticket ${state.current + 1}: ${esc(cur.title)} · ${esc(cur.concept)}`}</span></button>
+      <button class="mm-big" type="button" id="mmGo"><b>${all ? "Back to the pass" : n ? "Carry on" : "Start cooking"}</b><span>${all ? "Every ticket cleared. Replay any of them." : `Ticket ${up + 1}: ${esc(cur.title)} · ${esc(cur.concept)}`}</span></button>
       <div class="mm-grid">
         <button class="mm-item" type="button" data-go="practice"><b>Practice station</b><span>Write anything and run it. Nothing is marked.</span></button>
         <button class="mm-item" type="button" data-go="cookbook"><b>Cookbook</b><span>The whole course on one shelf.</span></button>
@@ -1149,7 +1259,8 @@ function openMenu(screen, arg) {
         <a class="mm-item" href="https://kralnugames.com/learn/" target="_blank" rel="noopener"><b>More games</b><span>Garage Code and the rest of Kralnu Games.</span></a>
       </div>
       <p class="mm-foot">${esc(CREDIT)}<br>Real Python 3 runs right here in your browser. © 2026 Kralnu Games.</p>`;
-    $("mmGo").addEventListener("click", () => closeMenu("tickets"));
+    $("mmBack").addEventListener("click", () => closeMenu());
+    $("mmGo").addEventListener("click", () => { if (up !== state.current) { loadLevel(up, false); window.scrollTo(0, 0); } closeMenu("tickets"); });
     b.querySelectorAll("[data-go]").forEach(x => x.addEventListener("click", () => closeMenu(x.dataset.go)));
     b.querySelectorAll("[data-mm]").forEach(x => x.addEventListener("click", () => openMenu(x.dataset.mm)));
     return;
@@ -1236,7 +1347,7 @@ function setVoice(on) { state.voice = on; save(); renderVoice(); if (!on) { try 
 $("menuBtn").addEventListener("click", () => openMenu("home"));
 $("voiceInfo").addEventListener("click", () => { const t = $("voiceTip"), open = t.hidden; t.hidden = !open; $("voiceInfo").setAttribute("aria-expanded", String(open)); });
 document.addEventListener("click", e => { const t = $("voiceTip"); if (!t.hidden && !e.target.closest("#voiceTip") && !e.target.closest("#voiceInfo")) { t.hidden = true; $("voiceInfo").setAttribute("aria-expanded", "false"); } });
-document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("voiceTip").hidden) { $("voiceTip").hidden = true; $("voiceInfo").setAttribute("aria-expanded", "false"); } else if (!$("mmenu").hidden && mmScreen !== "home") openMenu("home"); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("voiceTip").hidden) { $("voiceTip").hidden = true; $("voiceInfo").setAttribute("aria-expanded", "false"); } else if (!$("mmenu").hidden) menuUp(); } });
 
 
 /* =================== THE PASS: kit that builds up as you clear tickets (2.2) =================== */
@@ -1405,6 +1516,7 @@ function spPlayScreen(b, head, id) {
       <div class="editor"><div class="gut" id="gutS">1</div><textarea class="code" id="codeS" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Special code editor"></textarea></div></div>
     <div class="keys" data-for="S"></div>
     <div class="actions"><button class="btn primary" type="button" id="runS">Send to the pass</button><button class="btn" type="button" id="resetS">Reset code</button></div>
+    <div class="running" id="runningS" hidden></div>
     <div id="verdictS"></div><div class="console" id="consoleS"><span class="dim">Output from print() shows up here.</span></div>`;
   $("mmBack").addEventListener("click", () => openMenu("specials"));
   editors.S = makeEditor($("codeS"), $("gutS"), v => { state.specials.code = state.specials.code || {}; state.specials.code[id] = v; save(); }, () => $("runS").click());
@@ -1412,10 +1524,12 @@ function spPlayScreen(b, head, id) {
   $("resetS").addEventListener("click", () => { editors.S.set(sp.st); if (state.specials.code) delete state.specials.code[id]; save(); });
   $("runS").addEventListener("click", async () => {
     const btn = $("runS"); if (btn.disabled) return; btn.disabled = true; btn.textContent = "Cooking…";
-    const r = await ENGINE.run(editors.S.ta.value, sp.i, 5000);
+    const cook = cooking($("runningS"), $("consoleS")); $("verdictS").innerHTML = "";
+    const r = await ENGINE.run(editors.S.ta.value, sp.i, 5000, cook.part);
+    cook.done(); if (!btn.isConnected) return; // left the special while it was cooking
     btn.disabled = false; btn.textContent = "Send to the pass";
     $("consoleS").innerHTML = showLog(r) || `<span class="dim">(nothing was printed)</span>`;
-    if (r.error) { $("consoleS").innerHTML += `\n<span class="er">${esc(rawError(r.error))}</span>`; $("verdictS").innerHTML = `<div class="verdict bad"><strong>Sent back</strong><div>${esc(friendly(r.error))}</div></div>`; say(pick(ERR)); return; }
+    if (r.error) { const off = r.error.type === "Stopped"; if (!off) $("consoleS").innerHTML += `\n<span class="er">${esc(rawError(r.error))}</span>`; $("verdictS").innerHTML = `<div class="verdict bad"><strong>${off ? "Stove off" : "Sent back"}</strong><div>${esc(friendly(r.error))}</div></div>`; say(off ? "Good call, stove's off. Now find that loop." : pick(ERR)); return; }
     if (PK.tidy(r.out) === PK.tidy(sp.ex)) {
       if (!state.specials.cleared.includes(id)) state.specials.cleared.push(id); save();
       $("verdictS").innerHTML = `<div class="verdict ok"><strong>Special cooked!</strong><div>${esc(sp.by)}'s special, plated perfectly.</div></div>`; say(pick(WIN), "happy");
@@ -1460,9 +1574,11 @@ document.querySelectorAll(".keys").forEach(buildKeys);
 addTryButtons($("book"));
 editors.P.set(state.practice ?? RECIPES[0].code);
 $("inputsP").value = state.practiceInputs || "";
+renderKept();
 renderVoice();
 ENGINE.boot();
 if (state.current >= LEVELS.length || !unlocked(state.current)) state.current = 0;
+state.current = nextUp();
 loadLevel(state.current, false);
 $("toTicket").addEventListener("click", () => $("ticket").scrollIntoView({ behavior: smooth(), block: "start" }));
 bubbleText.textContent = state.done.length ? `Back on the line. ${LEVELS[state.current].bark}` : "Right. New starter. Whites on, ears open. First ticket's on the rail. Tap a ticket to hear me call it!";
@@ -1534,7 +1650,7 @@ html:not(.kg-can-install) [data-install]{display:none!important}
 // Kralnu Games update check. When you push an update, change the game's version
 // AND version.json to the same new value; players then get a "new version" notice.
 (function(){
-  var NAME="Python Kitchen",BUILD="2026.11.23",CACHES=["python-kitchen"],CHECK=true;
+  var NAME="Python Kitchen",BUILD="2026.12.27",CACHES=["python-kitchen"],CHECK=true;
   var path=location.pathname,dir=path.replace(/[^/]*$/,''),last=0,bar=null,busy=false;
   if(/^\?v=\d+$/.test(location.search)){try{history.replaceState(history.state,'',path+location.hash)}catch(e){}}
   function build(){return String(window.kgBuild!=null?window.kgBuild:BUILD)}

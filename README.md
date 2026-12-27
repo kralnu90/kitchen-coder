@@ -31,6 +31,15 @@ A [Kralnu Games](https://kralnugames.com) project.
 
 ## Changelog
 
+### 2.3 · 27 December 2026
+Fixes from player feedback:
+- **Carry on** now takes you to the first ticket you haven't cleared, not the one you just finished.
+- **Hints** show right under the hint button, so you can't miss them on a phone.
+- **The menu closes** with a Close button, Escape, a tap outside, or your phone's Back button.
+- **Your practice code is safe.** Loading a recipe or clearing the editor sets your own code aside, and one tap puts it back.
+- **Stop button and live output.** Code that's still running shows what it's printing, how long it's been going, and a Stop button.
+- Links to a Chef's special now open even if the game is already open in that tab.
+
 ### 2.2 · 5 November 2026
 - **The pass fills up as you learn.** 25 pieces of kit, one per cleared ticket, plus a Chef Patron certificate on the wall when you graduate. The pot steams while your code cooks, the bell rings on a clear and a pan clatters on an error.
 - **Recipe binder.** A one-page card before each new idea (22 of them), collected in a binder on the menu, each with a Try it button.
@@ -49,7 +58,7 @@ A [Kralnu Games](https://kralnugames.com) project.
 Everything is a single static page with no build step and no server.
 
 - Real CPython 3.12 runs in the browser through [Pyodide](https://pyodide.org) 0.26.4 (about 10MB, downloaded once from jsDelivr).
-- Python runs in a Web Worker (`py-worker.js`). If code runs longer than 5 seconds, the worker is replaced with a fresh one, so the page never freezes.
+- Python runs in a Web Worker (`py-worker.js`). If code runs past the time limit (5 seconds on tickets, 8 at the practice station) or you press Stop, the worker is replaced with a fresh one, so the page never freezes. Output is sent to the page as it's printed.
 - `harness.py` runs each attempt in a fresh namespace, feeds `input()` from the checker, records output, and reports errors with the learner's line number.
 - `tickets.js` holds every ticket and the marking rules (`judge()`), shared by the page and the test suite.
 - Progress and practice code are saved in the browser's `localStorage`, so they stay on that device. Backup codes in the Office move them elsewhere.

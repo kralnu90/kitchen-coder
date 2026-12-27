@@ -22,7 +22,21 @@ Upload this file at the start of a new session so Claude can pick up where we le
 - Checked for embedding on other sites (I Love Web Games invited the trilogy). No frame-busting; Pyodide worker, saves, clipboard and service worker all degrade safely in an iframe. Saves in an embed are kept apart from kralnugames.com (browser partitioning).
 - Footer Kralnu Games link now opens in a new tab. The iPhone "Add to Home Screen" tip is hidden when the game is framed (`framed` in the kg-install script).
 
+## Player feedback fixes (27 Dec 2026, build 2026.12.27)
+
+From a feedback email sent to hello@kralnugames.com. All five points were reproduced first, then fixed:
+
+- **Carry on:** `nextUp()` picks the first ticket that isn't cleared. Used at start-up, by the menu's big button and after restoring a backup.
+- **Hints:** now show under the hint button (`#hintsT`), not in the ticket, and scroll into view.
+- **Menu:** Close button, Escape, a tap outside and the phone's Back button all close it. Back works by adding one history step while the menu is open (`syncBack()`, `backStep`). `MENU_UP` says where Escape goes from each screen. Hash changes go through `syncHash()`, which waits until that step is gone.
+- **Practice station:** loading a recipe, an example or Clear editor sets the player's own code aside first (`state.kept`, newest first, up to 10), with a Put it back button. Untouched recipes aren't kept (`ownPractice()`).
+- **Endless loops:** output shows live (`emit` in harness.py, `streamer()` in py-worker.js, `cooking()` in the page) with a "Still cooking" strip and a Stop button (`ENGINE.stop()`, error type `Stopped`). Anything printed before a stop or time limit is kept. On tickets only the first run shows live, so the hidden taste tests stay hidden.
+- Also fixed: a Chef's special link did nothing if the game was already open in that tab.
+- Tests: 121 checks. The page itself was tested by hand in a scripted browser at phone and desktop size (that script isn't in the repo).
+
 ## Known issues
+
+- The main menu has 13 buttons. The Kralnu Standard wants 4 to 6, a More panel, What's New, a Credits screen and the version number on show. Next job.
 
 - Chef's voice didn't play when tested inside the Claude artifact viewer. It may work on GitHub Pages, since the page isn't sandboxed there. If it still doesn't, check whether the device has a text-to-speech voice installed, and look at how `say()` picks a voice.
 

@@ -20,12 +20,26 @@ const ready = (async () => {
   postMessage({ type: "fail", msg: String((err && err.message) || err) });
 });
 
+/* Sends output to the page while the code is still running. The first few hundred
+   pieces go straight away; after that they're bundled every 25ms, so a loop that
+   prints thousands of lines doesn't flood the page. */
+function streamer(id) {
+  let sent = 0, last = 0, bundle = [];
+  return (kind, a, b) => {
+    bundle.push(kind === "in" ? [kind, a, b] : [kind, a]);
+    const now = performance.now();
+    if (++sent > 400 && now - last < 25) return;
+    postMessage({ type: "part", id, parts: bundle });
+    bundle = []; last = now;
+  };
+}
+
 onmessage = async (e) => {
   const { id, code, inputs } = e.data || {};
   try {
     await ready;
     if (!runFn) throw new Error("The Python engine isn't ready.");
-    const res = runFn(String(code), JSON.stringify(inputs || []));
+    const res = runFn(String(code), JSON.stringify(inputs || []), streamer(id));
     postMessage({ type: "result", id, res: String(res) });
   } catch (err) {
     postMessage({

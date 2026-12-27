@@ -58,6 +58,15 @@ function run(code, inputs) {
   checks++; if (!n.error || n.error.type !== "EOFError") { failures++; console.log("FAIL harness: running out of inputs", n.error); }
   const p = await run("for i in range(10**7):\n    print(i)", []);
   checks++; if (!p.error || p.error.type !== "RuntimeError") { failures++; console.log("FAIL harness: output cap", p.error); }
+  // output sent live while the code runs must match the final output, in order, inputs included
+  checks++;
+  const live = spawnSync(PY, ["-c", [
+    "import sys, json; sys.platform='emscripten'; g={'__name__':'__main__'}; exec(open(sys.argv[1]).read(), g)",
+    "parts=[]; r=json.loads(g['pk_run']('n = input(\"Name? \")\\nprint(\"Hi\", n)\\nprint(1/0)', '[\"Sam\"]', lambda *p: parts.append(list(p))))",
+    "assert ''.join(p[1] for p in parts if p[0]=='out') == r['out'] == 'Hi Sam\\n', (parts, r)",
+    "assert parts[0] == ['in', 'Name? ', 'Sam'] and r['error']['type'] == 'ZeroDivisionError', (parts, r)",
+  ].join("\n"), HARNESS], { encoding: "utf8", timeout: 5000 });
+  if (live.status !== 0) { failures++; console.log("FAIL harness: live output", live.stderr); }
   // harness.py must load cleanly inside Pyodide, where it also runs as __main__ with no stdin
   checks++;
   const emb = spawnSync(PY, ["-c", "import sys; sys.platform='emscripten'; sys.stdin=None; g={'__name__':'__main__'}; exec(open(sys.argv[1]).read(), g); print(g['pk_run']('print(1)','[]'))", HARNESS], { encoding: "utf8", timeout: 5000 });
