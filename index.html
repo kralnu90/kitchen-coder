@@ -1431,7 +1431,9 @@ function spRead(text) {
   if (!sp.ex || !sp.o) throw new Error("That special is missing its order. Ask your friend for a fresh code.");
   sp.id = spHash(sp); return sp;
 }
-const spUrl = sp => `${location.protocol.startsWith("http") && !location.host.includes("claude") ? location.origin + location.pathname : "https://kralnugames.com/kitchen-coder/"}#special=${spCode(sp)}`;
+// Shared links always go to the main site, even from itch.io or another portal, whose own file addresses change with every upload.
+const spHome = /(^|\.)kralnugames\.com$|^kralnu90\.github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : "https://kralnugames.com/kitchen-coder/";
+const spUrl = sp => `${spHome}#special=${spCode(sp)}`;
 function spShare(sp, msgId) {
   const text = `🍳 Can you cook my Python Kitchen special, "${sp.t}"?\n\n${spUrl(sp)}`;
   const done = m => { const el = $(msgId); if (el) el.textContent = m; };

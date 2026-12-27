@@ -32,6 +32,8 @@ From a feedback email sent to hello@kralnugames.com. All five points were reprod
 - **Practice station:** loading a recipe, an example or Clear editor sets the player's own code aside first (`state.kept`, newest first, up to 10), with a Put it back button. Untouched recipes aren't kept (`ownPractice()`).
 - **Endless loops:** output shows live (`emit` in harness.py, `streamer()` in py-worker.js, `cooking()` in the page) with a "Still cooking" strip and a Stop button (`ENGINE.stop()`, error type `Stopped`). Anything printed before a stop or time limit is kept. On tickets only the first run shows live, so the hidden taste tests stay hidden.
 - Also fixed: a Chef's special link did nothing if the game was already open in that tab.
+- Special links shared from itch.io or another portal now point at kralnugames.com (`spHome`).
+- itch.io copy: zip `index.html`, `tickets.js`, `py-worker.js`, `harness.py`, `sw.js`, `version.json`, `manifest.webmanifest`, the icons and `LICENSE` with `index.html` at the top level, named `python-kitchen.zip`.
 - Tests: 121 checks. The page itself was tested by hand in a scripted browser at phone and desktop size (that script isn't in the repo).
 
 ## Known issues
